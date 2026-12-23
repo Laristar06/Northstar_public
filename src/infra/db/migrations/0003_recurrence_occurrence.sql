@@ -1,0 +1,2 @@
+ALTER TABLE "entry" ADD COLUMN "recurrence_date" date;--> statement-breakpoint
+CREATE UNIQUE INDEX "entry_recurrence_occurrence_uq" ON "entry" USING btree ("recurrence_id","recurrence_date") WHERE "entry"."recurrence_id" is not null;

@@ -1,0 +1,17 @@
+# Segurança da cadeia de suprimentos — ver docs/arquitetura.md
+# Quarentena: nenhuma versão com menos de 7 dias (10080 minutos) é instalada,
+# inclusive dependências transitivas. Exceções exigem aprovação explícita da usuária.
+minimumReleaseAge: 10080
+minimumReleaseAgeStrict: true
+
+# Scripts de instalação de dependências bloqueados por padrão.
+# Cada pacote liberado aqui precisa de revisão do script antes.
+strictDepBuilds: true
+allowBuilds:
+  # esbuild: o postinstall só otimiza o binário (já vem em @esbuild/<plataforma>). Revisado e negado.
+  esbuild: false
+
+# Falha se um pacote perder nível de confiança (ex.: publicação sem provenance)
+trustPolicy: no-downgrade
+# Só dependências diretas podem vir de git/tarball
+blockExoticSubdeps: true

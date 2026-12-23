@@ -1,0 +1,54 @@
+/* Tokens semânticos. Só tema escuro no MVP. */
+:root {
+  color-scheme: dark;
+
+  /* Base */
+  --bg: #080f20;
+  --surface: #111d35;
+  --surface-raised: #24334d;
+  --nav-bg: #0c152a;
+  --brand: #c0c7d2;
+  --text: #e8ecf2;
+  --text-muted: #8b96a8;
+  --border-strong: #64748e;
+
+  /* Sinais */
+  --value-neutral: #c0c7d2;
+  --positive: #6fd4b4;
+  --warning: #e8b86a;
+  --critical: #ef8a80;
+  --interactive: #8ab4ff;
+
+  /* Gráficos */
+  --chart-single: #8ab4ff;
+  --series-1: #5b97e3;
+  --series-2: #7c54be;
+
+  /* Forma e espaço */
+  --radius-card: 16px;
+  --radius-button: 12px;
+  --radius-chip: 999px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --touch-min: 44px;
+
+  /* Tipografia */
+  --font-display: var(--font-instrument-serif), Georgia, serif;
+  --font-ui: var(--font-inter), system-ui, sans-serif;
+  --text-hero: 64px;
+  --text-title: 24px;
+  --text-body: 15px;
+  --text-label: 12px;
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --text-hero: 72px;
+  }
+}

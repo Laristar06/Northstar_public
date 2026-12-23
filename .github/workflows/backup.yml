@@ -1,0 +1,95 @@
+name: Backup semanal
+
+# Dump do Neon, criptografado com age (chave PÚBLICA aqui; a privada
+# fica só com a usuária) e gravado no repositório privado de backups.
+#
+# Configuração no repositório do código (Settings → Secrets and variables → Actions):
+#   secrets.BACKUP_DATABASE_URL  conexão do Neon (de preferência um papel só-leitura)
+#   secrets.BACKUP_DEPLOY_KEY    chave SSH privada de um deploy key COM escrita só no repo de backups
+#   vars.BACKUP_AGE_RECIPIENT    chave pública do age (começa com "age1…")
+#   vars.BACKUP_REPO             ex.: usuario/northstar-backups
+#   vars.PG_MAJOR                versão principal do Postgres do Neon (ex.: 17)
+
+on:
+  schedule:
+    - cron: "0 6 * * 0" # domingo, 03h em São Paulo
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Só roda depois de configurado (em forks e cópias sem backup, é ignorado)
+    if: ${{ vars.BACKUP_REPO != '' }}
+    # Segredos no ambiente protegido "backup" (só a branch main) — auditoria nº 2
+    environment: backup
+    steps:
+      - name: Conferir configuração
+        env:
+          DB: ${{ secrets.BACKUP_DATABASE_URL }}
+          KEY: ${{ secrets.BACKUP_DEPLOY_KEY }}
+          RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+          REPO: ${{ vars.BACKUP_REPO }}
+        run: |
+          for v in DB KEY RECIPIENT REPO; do
+            if [ -z "${!v}" ]; then echo "::error::Configuração ausente: $v"; exit 1; fi
+          done
+          case "$RECIPIENT" in age1*) ;; *) echo "::error::BACKUP_AGE_RECIPIENT não é uma chave pública age"; exit 1;; esac
+
+      - name: Instalar cliente Postgres e age
+        env:
+          PG_MAJOR: ${{ vars.PG_MAJOR || '17' }}
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          . /etc/os-release
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq "postgresql-client-${PG_MAJOR}" age
+          "/usr/lib/postgresql/${PG_MAJOR}/bin/pg_dump" --version
+          age --version
+
+      - name: Gerar dump criptografado
+        env:
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+          PG_MAJOR: ${{ vars.PG_MAJOR || '17' }}
+        run: |
+          set -euo pipefail
+          umask 077
+          FILE="northstar-$(date -u +%Y-%m-%dT%H%M%SZ).dump.age"
+          "/usr/lib/postgresql/${PG_MAJOR}/bin/pg_dump" --format=custom --no-owner --no-privileges "$DATABASE_URL" \
+            | age --encrypt --recipient "$RECIPIENT" --output "$RUNNER_TEMP/$FILE"
+          test -s "$RUNNER_TEMP/$FILE"
+          echo "FILE=$FILE" >> "$GITHUB_ENV"
+          ls -l "$RUNNER_TEMP/$FILE"
+
+      - name: Gravar no repositório de backups
+        env:
+          DEPLOY_KEY: ${{ secrets.BACKUP_DEPLOY_KEY }}
+          REPO: ${{ vars.BACKUP_REPO }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/backup_key
+          # chave de host publicada pelo GitHub (docs.github.com › GitHub SSH key fingerprints), sem TOFU
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > ~/.ssh/known_hosts
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/backup_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
+          git clone --depth 1 "git@github.com:${REPO}.git" "$RUNNER_TEMP/backups"
+          cd "$RUNNER_TEMP/backups"
+          mkdir -p "$(date -u +%Y)"
+          mv "$RUNNER_TEMP/$FILE" "$(date -u +%Y)/$FILE"
+          git config user.name "northstar-backup"
+          git config user.email "northstar-backup@users.noreply.github.com"
+          git add -A
+          git commit -m "Backup $FILE"
+          git push origin HEAD
+          rm -f ~/.ssh/backup_key

@@ -1,0 +1,23 @@
+node_modules/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# Segredos — nunca versionar
+.env
+.env.*
+!.env.example
+
+# Extratos reais: ficam só na máquina da usuária
+dados-reais/
+
+# Backups locais
+*.dump
+*.sql.gz
+*.age
+
+# Postgres embutido do desenvolvimento local
+.pglite*/
+.neon
